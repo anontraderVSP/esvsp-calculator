@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>esVSP Position Calculator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f12;
+    --bg2: #13161b;
+    --bg3: #1a1e25;
+    --bg4: #21262f;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf0;
+    --muted: #7a8090;
+    --dim: #4a5060;
+    --accent: #4fd1a0;
+    --accent2: #3ab88a;
+    --danger: #f0706a;
+    --warn: #f0b060;
+    --info: #6ab0f0;
+    --font: 'DM Sans', sans-serif;
+    --mono: 'DM Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  .top-bar {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 500;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+
+  .logo-icon {
+    width: 28px;
+    height: 28px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .logo-icon svg { width: 16px; height: 16px; }
+
+  .badge-community {
+    font-size: 10px;
+    font-weight: 500;
+    background: rgba(79,209,160,0.12);
+    color: var(--accent);
+    border: 1px solid rgba(79,209,160,0.25);
+    padding: 2px 8px;
+    border-radius: 99px;
+    letter-spacing: 0.04em;
+  }
+
+  .top-links { display: flex; gap: 1rem; align-items: center; }
+  .top-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13px;
+    transition: color 0.15s;
+  }
+  .top-links a:hover { color: var(--text); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 56px);
+  }
+
+  .sidebar {
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .main {
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    overflow-x: hidden;
+  }
+
+  .section-label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: .5rem;
+  }
+
+  .card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.125rem;
+  }
+
+  label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+
+  input[type=text], input[type=number], input[type=date], textarea {
+    width: 100%;
+    background: var(--bg4);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type=text]:focus, input[type=number]:focus, input[type=date]:focus, textarea:focus {
+    border-color: var(--accent);
+  }
+  input[type=date]::-webkit-calendar-picker-indicator { filter: invert(0.6); cursor: pointer; }
+
+  textarea {
+    resize: vertical;
+    min-height: 130px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.7;
+  }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    background: var(--bg4);
+    border-radius: 99px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: none;
+    cursor: pointer;
+  }
+
+  .slider-val {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    min-width: 54px;
+    text-align: right;
+  }
+
+  .btn {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: none;
+    background: var(--accent);
+    color: #0a1a12;
+    font-family: var(--font);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn:hover { background: var(--accent2); }
+  .btn:active { transform: scale(0.98); }
+
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    font-family: var(--font);
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .btn-ghost:hover { background: var(--bg4); color: var(--text); }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
+  }
+
+  .metric {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: .875rem 1rem;
+  }
+  .metric-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .metric-value { font-size: 20px; font-weight: 500; font-family: var(--mono); color: var(--text); line-height: 1.2; }
+  .metric-sub { font-size: 11px; color: var(--dim); margin-top: 3px; }
+  .metric-value.green { color: var(--accent); }
+  .metric-value.red { color: var(--danger); }
+  .metric-value.warn { color: var(--warn); }
+  .metric-value.info { color: var(--info); }
+
+  .tbl-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; min-width: 700px; }
+  th {
+    text-align: left;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--dim);
+    text-transform: uppercase;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg3);
+  }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .pill {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-family: var(--mono);
+  }
+  .pill-green { background: rgba(79,209,160,0.12); color: var(--accent); border: 1px solid rgba(79,209,160,0.2); }
+  .pill-amber { background: rgba(240,176,96,0.12); color: var(--warn); border: 1px solid rgba(240,176,96,0.2); }
+  .pill-gray { background: rgba(255,255,255,0.05); color: var(--muted); border: 1px solid var(--border2); }
+
+  .chart-wrap { position: relative; width: 100%; height: 240px; }
+
+  .error-msg {
+    background: rgba(240,112,106,0.1);
+    border: 1px solid rgba(240,112,106,0.25);
+    border-radius: 8px;
+    padding: .75rem 1rem;
+    color: var(--danger);
+    font-size: 12px;
+    display: none;
+  }
+
+  .how-to {
+    background: rgba(106,176,240,0.07);
+    border: 1px solid rgba(106,176,240,0.18);
+    border-radius: 10px;
+    padding: .875rem 1rem;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+  .how-to strong { color: var(--info); font-weight: 500; }
+
+  .divider { border: none; border-top: 1px solid var(--border); }
+
+  .price-row { display: flex; gap: 8px; align-items: flex-end; }
+  .price-row > div:first-child { flex: 1; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 11px; color: var(--muted); }
+  .legend-dot { width: 10px; height: 3px; border-radius: 2px; display: inline-block; margin-right: 5px; vertical-align: middle; }
+
+  .footer {
+    margin-top: 1rem;
+    font-size: 11px;
+    color: var(--dim);
+    line-height: 1.6;
+    border-top: 1px solid var(--border);
+    padding-top: 1rem;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: var(--dim);
+    font-size: 13px;
+  }
+  .empty-state svg { width: 40px; height: 40px; margin-bottom: 1rem; opacity: 0.3; }
+
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+    .top-links { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M8 2L13 5V11L8 14L3 11V5L8 2Z" stroke="#0a1a12" stroke-width="1.5" stroke-linejoin="round"/>
+        <circle cx="8" cy="8" r="2" fill="#0a1a12"/>
+      </svg>
+    </div>
+    esVSP Calculator
+    <span class="badge-community">community tool</span>
+  </div>
+  <div class="top-links">
+    <a href="https://vesper.finance" target="_blank">Vesper Finance ↗</a>
+    <a href="https://app.vesper.finance/en/eth/locked-vsp" target="_blank">Lock VSP ↗</a>
+    <a href="https://docs.vesper.finance" target="_blank">Docs ↗</a>
+  </div>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+
+    <div>
+      <div class="section-label">Your locked lots</div>
+      <div class="how-to">
+        Go to <strong>app.vesper.finance → Locked VSP</strong>, select all the text on the page and paste it directly below. The calculator will extract your lots automatically.<br><br>
+        Also accepts simple format (one per line):<br>
+        <code style="font-family:var(--mono);color:var(--accent);font-size:11px">10000 2027-10-20</code>
+      </div>
+      <div style="margin-top:.75rem">
+        <label for="lotsInput">Lots (one per line)</label>
+        <textarea id="lotsInput" placeholder="Paste directly from app.vesper.finance/en/eth/locked-vsp&#10;&#10;The full table text works — the calculator will&#10;extract your lots automatically."></textarea>
+        <div class="error-msg" id="errorMsg"></div>
+      </div>
+      <div style="margin-top:.625rem;display:flex;justify-content:flex-end">
+        <button class="btn-ghost" id="loadSampleBtn">Load sample data</button>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <div>
+      <div class="section-label">Parameters</div>
+
+      <div style="margin-bottom:1rem">
+        <label>Simulate date</label>
+        <input type="date" id="targetDate">
+      </div>
+
+      <div style="margin-bottom:1rem">
+        <label>Estimated APY — <span id="apyDisplay" style="color:var(--accent);font-family:var(--mono)">30.61%</span></label>
+        <div class="slider-row">
+          <input type="range" id="apySlider" min="1" max="80" step="0.5" value="30.61">
+          <span class="slider-val" id="apyVal">30.61%</span>
+        </div>
+      </div>
+
+      <div style="margin-bottom:1rem">
+        <label>VSP price (USD)</label>
+        <div style="position:relative">
+          <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px">$</span>
+          <input type="number" id="vspPrice" value="0.50" min="0.001" step="0.01" style="padding-left:22px">
+        </div>
+      </div>
+
+    </div>
+
+    <button class="btn" id="calcBtn">Calculate</button>
+
+    <div class="footer">
+      Early unlock penalty = <span style="font-family:var(--mono);font-size:10px">Locked × (Remaining Days / 730) × 50%</span><br>
+      Claimable estimate is linear. Actual rewards vary with buyback volume and total TVL locked. Not financial advice.
+    </div>
+
+  </aside>
+
+  <main class="main" id="mainContent">
+    <div class="empty-state" id="emptyState">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg">
+        <rect x="3" y="11" width="18" height="11" rx="2"/>
+        <path d="M7 11V7a5 5 0 0110 0v4"/>
+      </svg>
+      <div>Paste your locked lots and hit <strong style="color:var(--text)">Calculate</strong> to see your full position analysis.</div>
+    </div>
+    <div id="results" style="display:none;display:flex;flex-direction:column;gap:1.25rem"></div>
+  </main>
+</div>
+
+<script>
+const LOCK_DAYS = 730;
+const TODAY = new Date();
+TODAY.setHours(0,0,0,0);
+
+const sampleLots = `24624.68 2025-09-21\n28178.88 2026-01-04\n1217.38 2026-03-31\n1615.74 2026-07-09\n3183.38 2026-12-10\n10000.00 2027-10-20\n20000.00 2027-10-20\n25000.00 2027-10-20\n20000.00 2027-10-20\n19997.72 2027-10-20\n1876.30 2027-11-25\n8541.31 2028-04-03\n5185.30 2028-05-08`;
+
+const dateInput = document.getElementById('targetDate');
+const apySlider = document.getElementById('apySlider');
+const apyVal = document.getElementById('apyVal');
+const apyDisplay = document.getElementById('apyDisplay');
+const vspPrice = document.getElementById('vspPrice');
+const lotsInput = document.getElementById('lotsInput');
+const errorMsg = document.getElementById('errorMsg');
+const calcBtn = document.getElementById('calcBtn');
+
+dateInput.value = TODAY.toISOString().slice(0,10);
+dateInput.min = new Date(2020,0,1).toISOString().slice(0,10);
+dateInput.max = '2030-12-31';
+
+apySlider.addEventListener('input', () => {
+  const v = parseFloat(apySlider.value).toFixed(2) + '%';
+  apyVal.textContent = v;
+  apyDisplay.textContent = v;
+});
+
+document.getElementById('loadSampleBtn').addEventListener('click', () => {
+  lotsInput.value = sampleLots;
+  errorMsg.style.display = 'none';
+});
+
+calcBtn.addEventListener('click', run);
+lotsInput.addEventListener('keydown', e => { if(e.ctrlKey && e.key==='Enter') run(); });
+
+function parseDate(str) {
+  str = str.trim();
+  const clean = str.replace(/\s*\(.*\)/, '').trim();
+  const m1 = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(m1) return new Date(parseInt(m1[1]), parseInt(m1[2])-1, parseInt(m1[3]));
+  const m2 = clean.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if(m2) return new Date(parseInt(m2[3]), parseInt(m2[1])-1, parseInt(m2[2]));
+  return null;
+}
+
+function fmtDateStr(d) {
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+
+function parseLots(raw) {
+  const text = raw.trim();
+  const lots = [];
+
+  const vesperRe = /^([\d,]+\.?\d*)\t4\.00x\t730 days\t([\d\/]+(?:\s*\([^)]*\))?)/;
+  const simpleRe = /^([\d,]+\.?\d*)\s+([\d\-\/]+(?:\s*\([^)]*\))?)/;
+
+  const lines = text.split('\n').map(l=>l.trim()).filter(l=>l && l!=='Unlock' && !/^boost$/i.test(l) && !/^lock period$/i.test(l) && !/^unlock date$/i.test(l) && !/^estimated apy$/i.test(l) && !/^actions$/i.test(l));
+
+  for(let i=0; i<lines.length; i++){
+    const line = lines[i];
+    let vsp = null, dateStr = null, d = null;
+
+    const vm = line.match(vesperRe);
+    if(vm){
+      vsp = parseFloat(vm[1].replace(/,/g,''));
+      d = parseDate(vm[2]);
+      if(d) dateStr = fmtDateStr(d);
+    } else {
+      const sm = line.match(simpleRe);
+      if(sm){
+        vsp = parseFloat(sm[1].replace(/,/g,''));
+        d = parseDate(sm[2]);
+        if(d) dateStr = fmtDateStr(d);
+      }
+    }
+
+    if(vsp && d && !isNaN(d.getTime()) && vsp > 0){
+      d.setHours(0,0,0,0);
+      lots.push({ vsp, unlock: d, unlockStr: dateStr });
+    }
+  }
+
+  if(!lots.length) throw new Error('No lots found. Paste directly from the Vesper locked VSP page, or use the format: AMOUNT YYYY-MM-DD (one per line).');
+  return lots;
+}
+
+function daysDiff(a,b){ return Math.round((b-a)/86400000); }
+
+function calcLots(lots, simDate, apy) {
+  const daysFromToday = daysDiff(TODAY, simDate);
+  return lots.map(l => {
+    const remDays = Math.max(0, daysDiff(simDate, l.unlock));
+    let penaltyPct = 0, penaltyVSP = 0;
+    if(remDays > 0){
+      penaltyPct = (remDays / LOCK_DAYS) * 50;
+      penaltyVSP = l.vsp * (remDays / LOCK_DAYS) * 0.5;
+    }
+    const receiveVSP = l.vsp - penaltyVSP;
+    const claimableDays = Math.max(0, daysFromToday);
+    const claimable = l.vsp * apy * (claimableDays / 365);
+    const status = remDays === 0 ? 'unlocked' : remDays <= 365 ? 'soon' : 'locked';
+    return { ...l, remDays, penaltyPct, penaltyVSP, receiveVSP, claimable, status };
+  });
+}
+
+function fmtN(n, dec=0){ return n.toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec}); }
+function fmtUSD(n){ return '$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+let chart = null;
+
+function run() {
+  errorMsg.style.display = 'none';
+  let lots;
+  try { lots = parseLots(lotsInput.value); }
+  catch(e) {
+    errorMsg.textContent = e.message;
+    errorMsg.style.display = 'block';
+    return;
+  }
+
+  const simDate = new Date(dateInput.value+'T00:00:00');
+  simDate.setHours(0,0,0,0);
+  const apy = parseFloat(apySlider.value) / 100;
+  const price = parseFloat(vspPrice.value) || 0;
+  const daysFromToday = daysDiff(TODAY, simDate);
+
+  const rows = calcLots(lots, simDate, apy);
+  const totalVSP = rows.reduce((s,r)=>s+r.vsp,0);
+  const totalPenalty = rows.reduce((s,r)=>s+r.penaltyVSP,0);
+  const totalReceive = rows.reduce((s,r)=>s+r.receiveVSP,0);
+  const totalClaimable = rows.reduce((s,r)=>s+r.claimable,0);
+  const netVSP = totalReceive + totalClaimable;
+  const netUSD = netVSP * price;
+  const positionUSD = totalVSP * price;
+  const lockedCount = rows.filter(r=>r.status!=='unlocked').length;
+
+  document.getElementById('emptyState').style.display = 'none';
+  const results = document.getElementById('results');
+  results.style.display = 'flex';
+
+  const dateLabel = daysFromToday === 0 ? 'today' : daysFromToday > 0 ? `+${daysFromToday} days` : `${daysFromToday} days`;
+
+  results.innerHTML = `
+    <div>
+      <div class="section-label">Position summary — ${dateLabel} &nbsp;·&nbsp; APY ${(apy*100).toFixed(2)}% &nbsp;·&nbsp; VSP ${fmtUSD(price)}</div>
+      <div class="metrics-grid">
+        <div class="metric"><div class="metric-label">Total VSP locked</div><div class="metric-value">${fmtN(totalVSP,0)}</div><div class="metric-sub">${fmtUSD(totalVSP*price)} · ${rows.length} lots</div></div>
+        <div class="metric"><div class="metric-label">Penalty if all unlocked</div><div class="metric-value red">${fmtN(totalPenalty,0)}</div><div class="metric-sub">${(totalPenalty/totalVSP*100).toFixed(1)}% · ${fmtUSD(totalPenalty*price)}</div></div>
+        <div class="metric"><div class="metric-label">VSP received after penalty</div><div class="metric-value">${fmtN(totalReceive,0)}</div><div class="metric-sub">${fmtUSD(totalReceive*price)} · ${lockedCount} lots still locked</div></div>
+        <div class="metric"><div class="metric-label">Claimable rewards est.</div><div class="metric-value green">${fmtN(totalClaimable,2)}</div><div class="metric-sub">${fmtUSD(totalClaimable*price)} · ${daysFromToday>0?daysFromToday+'d accrual':'no accrual'}</div></div>
+        <div class="metric"><div class="metric-label">Net VSP (receive + claim)</div><div class="metric-value info">${fmtN(netVSP,0)}</div><div class="metric-sub">${fmtUSD(netUSD)}</div></div>
+        <div class="metric"><div class="metric-label">Annual rewards @ APY</div><div class="metric-value warn">${fmtN(totalVSP*apy,0)}</div><div class="metric-sub">${fmtUSD(totalVSP*apy*price)} / year</div></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Per-lot breakdown</div>
+      <div class="tbl-wrap">
+        <table id="lotTable">
+          <colgroup>
+            <col style="width:13%"><col style="width:12%"><col style="width:11%"><col style="width:10%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:10%"><col style="width:8%">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>VSP locked</th>
+              <th>Unlock date</th>
+              <th>Status</th>
+              <th>Penalty %</th>
+              <th>Penalty VSP</th>
+              <th>You receive</th>
+              <th>Claimable est.</th>
+              <th>Net VSP</th>
+              <th>Net USD</th>
+            </tr>
+          </thead>
+          <tbody id="lotTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Penalty decay &amp; reward accrual over time</div>
+      <div class="chart-wrap"><canvas id="mainChart" role="img" aria-label="Line chart of penalty decay and claimable reward accrual over time">Penalty and claimable rewards over time.</canvas></div>
+      <div class="legend" style="margin-top:10px">
+        <span><span class="legend-dot" style="background:#f0706a"></span>Total penalty (early exit cost)</span>
+        <span><span class="legend-dot" style="background:#4fd1a0;border-top:2px dashed #4fd1a0"></span>Estimated claimable rewards</span>
+        <span><span class="legend-dot" style="background:#6ab0f0"></span>Net position value (USD)</span>
+      </div>
+    </div>
+  `;
+
+  const tbody = document.getElementById('lotTbody');
+  rows.forEach(r => {
+    const penColor = r.penaltyPct > 25 ? 'color:var(--danger)' : r.penaltyPct > 0 ? 'color:var(--warn)' : 'color:var(--accent)';
+    let pill;
+    if(r.status==='unlocked') pill = '<span class="pill pill-green">Unlocked</span>';
+    else if(r.status==='soon') pill = `<span class="pill pill-amber">${r.remDays}d left</span>`;
+    else pill = `<span class="pill pill-gray">${r.remDays}d left</span>`;
+    const net = r.receiveVSP + r.claimable;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-family:var(--mono)">${fmtN(r.vsp,2)}</td>
+      <td style="color:var(--muted);font-family:var(--mono);font-size:11px">${r.unlockStr}</td>
+      <td>${pill}</td>
+      <td style="${penColor};font-family:var(--mono)">${r.penaltyPct.toFixed(1)}%</td>
+      <td style="${penColor};font-family:var(--mono)">${fmtN(r.penaltyVSP,0)}</td>
+      <td style="font-family:var(--mono)">${fmtN(r.receiveVSP,0)}</td>
+      <td style="color:var(--accent);font-family:var(--mono)">${fmtN(r.claimable,1)}</td>
+      <td style="font-family:var(--mono);font-weight:500">${fmtN(net,0)}</td>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--muted)">${fmtUSD(net*price)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  buildChart(lots, apy, price, simDate);
+}
+
+function buildChart(lots, apy, price, simDate) {
+  const labels = [], penData = [], claimData = [], usdData = [];
+  const allUnlocks = lots.map(l=>l.unlock.getTime());
+  const lastUnlock = new Date(Math.max(...allUnlocks));
+  const endDate = new Date(lastUnlock);
+  endDate.setMonth(endDate.getMonth()+1);
+  const simMs = simDate.getTime();
+
+  for(let d=new Date(TODAY); d<=endDate; d.setDate(d.getDate()+30)){
+    const sd = new Date(d);
+    labels.push(sd.toISOString().slice(0,7));
+    const rows = calcLots(lots, sd, apy);
+    const pen = rows.reduce((s,r)=>s+r.penaltyVSP,0);
+    const claim = rows.reduce((s,r)=>s+r.claimable,0);
+    const net = rows.reduce((s,r)=>s+r.receiveVSP+r.claimable,0);
+    penData.push(Math.round(pen));
+    claimData.push(Math.round(claim));
+    usdData.push(Math.round(net*price));
+  }
+
+  const simLabel = simDate.toISOString().slice(0,7);
+  const simIdx = labels.indexOf(simLabel);
+
+  if(chart){ chart.destroy(); chart = null; }
+
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Total penalty (VSP)',
+          data: penData,
+          borderColor: '#f0706a',
+          backgroundColor: 'rgba(240,112,106,0.08)',
+          borderWidth: 2,
+          pointRadius: labels.map((_,i)=>i===simIdx?5:0),
+          pointBackgroundColor: '#f0706a',
+          tension: 0.35,
+          fill: true,
+          yAxisID: 'y'
+        },
+        {
+          label: 'Claimable rewards (VSP)',
+          data: claimData,
+          borderColor: '#4fd1a0',
+          backgroundColor: 'rgba(79,209,160,0.08)',
+          borderWidth: 2,
+          pointRadius: labels.map((_,i)=>i===simIdx?5:0),
+          pointBackgroundColor: '#4fd1a0',
+          tension: 0.35,
+          fill: true,
+          borderDash: [5,4],
+          yAxisID: 'y'
+        },
+        {
+          label: 'Net value (USD)',
+          data: usdData,
+          borderColor: '#6ab0f0',
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          pointRadius: labels.map((_,i)=>i===simIdx?5:0),
+          pointBackgroundColor: '#6ab0f0',
+          tension: 0.35,
+          fill: false,
+          borderDash: [3,3],
+          yAxisID: 'y2'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1a1e25',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          titleColor: '#7a8090',
+          bodyColor: '#e8eaf0',
+          callbacks: {
+            label: c => {
+              if(c.datasetIndex===2) return ` Net USD: $${Number(c.parsed.y).toLocaleString()}`;
+              return ` ${c.dataset.label.split(' (')[0]}: ${Number(c.parsed.y).toLocaleString()} VSP`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { maxTicksLimit: 14, color: '#4a5060', font: { size: 10, family: 'DM Mono' } },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y: {
+          position: 'left',
+          ticks: { color: '#4a5060', font: { size: 10, family: 'DM Mono' }, callback: v => Math.round(v/1000)+'k VSP' },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y2: {
+          position: 'right',
+          ticks: { color: '#4a5060', font: { size: 10, family: 'DM Mono' }, callback: v => '$'+Math.round(v/1000)+'k' },
+          grid: { display: false }
+        }
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>
