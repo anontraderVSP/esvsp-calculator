@@ -368,6 +368,10 @@
         <label for="lotsInput">Lots (one per line)</label>
         <textarea id="lotsInput" placeholder="Paste directly from app.vesper.finance/en/eth/locked-vsp&#10;&#10;The full table text works — the calculator will&#10;extract your lots automatically."></textarea>
         <div class="error-msg" id="errorMsg"></div>
+        <div id="claimableBanner" style="display:none;align-items:center;gap:8px;margin-top:8px;background:rgba(79,209,160,0.08);border:1px solid rgba(79,209,160,0.2);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--accent)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0"><polyline points="20 6 9 17 4 12"/></svg>
+          <span id="detectedClaimable"></span>
+        </div>
       </div>
       <div style="margin-top:.625rem;display:flex;justify-content:flex-end">
         <button class="btn-ghost" id="loadSampleBtn">Load sample data</button>
@@ -471,19 +475,54 @@ function fmtDateStr(d) {
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
 
-function parseLots(raw) {
-  const text = raw.trim();
-  const lots = [];
+const NOISE = new Set(['unlock','boost','lock period','unlock date','estimated apy','actions','locked vsp position','ethereum','pools','portfolio','stats','locked vsp','documentation','faq','english','metronome','terms & conditions','privacy policy','lock','claim rewards','claim','your locked vsp']);
 
+function isNoise(l) {
+  const t = l.toLowerCase().trim();
+  if(!t) return true;
+  if(NOISE.has(t)) return true;
+  if(/^0x[0-9a-f]{4}(\.\.\.|…)[0-9a-f]{2,}$/i.test(t)) return true;
+  if(/^estimated apy/i.test(t)) return true;
+  if(/^maximum lock period/i.test(t)) return true;
+  if(/^lock your vsp/i.test(t)) return true;
+  if(/^\d[\d,]*\.?\d*\s*vsp$/.test(t)) return true;
+  if(/^[\d,]+\.\d+$/.test(t) && parseFloat(t.replace(/,/g,'')) > 1000) return true;
+  return false;
+}
+
+function extractMeta(raw) {
+  let detectedAPY = null, detectedClaimable = null;
+  const apyM = raw.match(/Maximum Lock Period APY:\s*([\d.]+)%/i);
+  if(apyM) detectedAPY = parseFloat(apyM[1]);
+  const claimM = raw.match(/([\d,]+\.\d+)\s*VSP\s*\n\s*Claim\b/i);
+  if(claimM) detectedClaimable = parseFloat(claimM[1].replace(/,/g,''));
+  return { detectedAPY, detectedClaimable };
+}
+
+function parseLots(raw) {
+  const { detectedAPY, detectedClaimable } = extractMeta(raw);
+
+  if(detectedAPY !== null) {
+    apySlider.value = detectedAPY;
+    apyVal.textContent = detectedAPY.toFixed(2)+'%';
+    apyDisplay.textContent = detectedAPY.toFixed(2)+'%';
+  }
+  const banner = document.getElementById('claimableBanner');
+  if(detectedClaimable !== null) {
+    document.getElementById('detectedClaimable').textContent = detectedClaimable.toLocaleString('en-US',{minimumFractionDigits:4,maximumFractionDigits:4})+' VSP claimable (detected from paste)';
+    banner.style.display = 'flex';
+  } else {
+    banner.style.display = 'none';
+  }
+
+  const lots = [];
   const vesperRe = /^([\d,]+\.?\d*)\t4\.00x\t730 days\t([\d\/]+(?:\s*\([^)]*\))?)/;
   const simpleRe = /^([\d,]+\.?\d*)\s+([\d\-\/]+(?:\s*\([^)]*\))?)/;
-
-  const lines = text.split('\n').map(l=>l.trim()).filter(l=>l && l!=='Unlock' && !/^boost$/i.test(l) && !/^lock period$/i.test(l) && !/^unlock date$/i.test(l) && !/^estimated apy$/i.test(l) && !/^actions$/i.test(l));
+  const lines = raw.split('\n').map(l=>l.trim()).filter(l=>l && !isNoise(l));
 
   for(let i=0; i<lines.length; i++){
     const line = lines[i];
-    let vsp = null, dateStr = null, d = null;
-
+    let vsp = null, d = null, dateStr = null;
     const vm = line.match(vesperRe);
     if(vm){
       vsp = parseFloat(vm[1].replace(/,/g,''));
@@ -492,19 +531,18 @@ function parseLots(raw) {
     } else {
       const sm = line.match(simpleRe);
       if(sm){
-        vsp = parseFloat(sm[1].replace(/,/g,''));
-        d = parseDate(sm[2]);
-        if(d) dateStr = fmtDateStr(d);
+        const cv = parseFloat(sm[1].replace(/,/g,''));
+        const cd = parseDate(sm[2]);
+        if(cv > 0 && cd && !isNaN(cd.getTime())){ vsp=cv; d=cd; dateStr=fmtDateStr(cd); }
       }
     }
-
     if(vsp && d && !isNaN(d.getTime()) && vsp > 0){
       d.setHours(0,0,0,0);
       lots.push({ vsp, unlock: d, unlockStr: dateStr });
     }
   }
 
-  if(!lots.length) throw new Error('No lots found. Paste directly from the Vesper locked VSP page, or use the format: AMOUNT YYYY-MM-DD (one per line).');
+  if(!lots.length) throw new Error('No lots found. Try Ctrl+A on the Vesper Locked VSP page, then paste everything here.');
   return lots;
 }
 
