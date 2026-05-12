@@ -404,6 +404,14 @@
         </div>
       </div>
 
+      <div style="margin-bottom:1rem">
+        <label>Current claimable VSP <span style="color:var(--accent);font-size:10px;margin-left:4px">● auto-fills from paste</span></label>
+        <div style="position:relative">
+          <input type="number" id="currentClaimable" value="0" min="0" step="0.0001" placeholder="0">
+        </div>
+        <div style="font-size:11px;color:var(--dim);margin-top:4px">Your actual claimable balance right now — added on top of the accrual estimate.</div>
+      </div>
+
     </div>
 
     <button class="btn" id="calcBtn">Calculate</button>
@@ -439,6 +447,7 @@ const apySlider = document.getElementById('apySlider');
 const apyVal = document.getElementById('apyVal');
 const apyDisplay = document.getElementById('apyDisplay');
 const vspPrice = document.getElementById('vspPrice');
+const currentClaimableInput = document.getElementById('currentClaimable');
 const lotsInput = document.getElementById('lotsInput');
 const errorMsg = document.getElementById('errorMsg');
 const calcBtn = document.getElementById('calcBtn');
@@ -511,6 +520,7 @@ function parseLots(raw) {
   if(detectedClaimable !== null) {
     document.getElementById('detectedClaimable').textContent = detectedClaimable.toLocaleString('en-US',{minimumFractionDigits:4,maximumFractionDigits:4})+' VSP claimable (detected from paste)';
     banner.style.display = 'flex';
+    currentClaimableInput.value = detectedClaimable;
   } else {
     banner.style.display = 'none';
   }
@@ -584,13 +594,15 @@ function run() {
   simDate.setHours(0,0,0,0);
   const apy = parseFloat(apySlider.value) / 100;
   const price = parseFloat(vspPrice.value) || 0;
+  const currentClaimable = parseFloat(currentClaimableInput.value) || 0;
   const daysFromToday = daysDiff(TODAY, simDate);
 
   const rows = calcLots(lots, simDate, apy);
   const totalVSP = rows.reduce((s,r)=>s+r.vsp,0);
   const totalPenalty = rows.reduce((s,r)=>s+r.penaltyVSP,0);
   const totalReceive = rows.reduce((s,r)=>s+r.receiveVSP,0);
-  const totalClaimable = rows.reduce((s,r)=>s+r.claimable,0);
+  const totalAccrued = rows.reduce((s,r)=>s+r.claimable,0);
+  const totalClaimable = currentClaimable + totalAccrued;
   const netVSP = totalReceive + totalClaimable;
   const netUSD = netVSP * price;
   const positionUSD = totalVSP * price;
@@ -609,7 +621,7 @@ function run() {
         <div class="metric"><div class="metric-label">Total VSP locked</div><div class="metric-value">${fmtN(totalVSP,0)}</div><div class="metric-sub">${fmtUSD(totalVSP*price)} · ${rows.length} lots</div></div>
         <div class="metric"><div class="metric-label">Penalty if all unlocked</div><div class="metric-value red">${fmtN(totalPenalty,0)}</div><div class="metric-sub">${(totalPenalty/totalVSP*100).toFixed(1)}% · ${fmtUSD(totalPenalty*price)}</div></div>
         <div class="metric"><div class="metric-label">VSP received after penalty</div><div class="metric-value">${fmtN(totalReceive,0)}</div><div class="metric-sub">${fmtUSD(totalReceive*price)} · ${lockedCount} lots still locked</div></div>
-        <div class="metric"><div class="metric-label">Claimable rewards est.</div><div class="metric-value green">${fmtN(totalClaimable,2)}</div><div class="metric-sub">${fmtUSD(totalClaimable*price)} · ${daysFromToday>0?daysFromToday+'d accrual':'no accrual'}</div></div>
+        <div class="metric"><div class="metric-label">Claimable rewards est.</div><div class="metric-value green">${fmtN(totalClaimable,2)}</div><div class="metric-sub">${fmtUSD(totalClaimable*price)}${currentClaimable>0?' · '+fmtN(currentClaimable,2)+' now + '+fmtN(totalAccrued,2)+' accrued':daysFromToday>0?' · '+daysFromToday+'d accrual':'no accrual'}</div></div>
         <div class="metric"><div class="metric-label">Net VSP (receive + claim)</div><div class="metric-value info">${fmtN(netVSP,0)}</div><div class="metric-sub">${fmtUSD(netUSD)}</div></div>
         <div class="metric"><div class="metric-label">Annual rewards @ APY</div><div class="metric-value warn">${fmtN(totalVSP*apy,0)}</div><div class="metric-sub">${fmtUSD(totalVSP*apy*price)} / year</div></div>
       </div>
@@ -674,24 +686,24 @@ function run() {
     tbody.appendChild(tr);
   });
 
-  buildChart(lots, apy, price, simDate);
+  buildChart(lots, apy, price, simDate, currentClaimable);
 }
 
-function buildChart(lots, apy, price, simDate) {
+function buildChart(lots, apy, price, simDate, currentClaimable=0) {
   const labels = [], penData = [], claimData = [], usdData = [];
   const allUnlocks = lots.map(l=>l.unlock.getTime());
   const lastUnlock = new Date(Math.max(...allUnlocks));
   const endDate = new Date(lastUnlock);
   endDate.setMonth(endDate.getMonth()+1);
-  const simMs = simDate.getTime();
 
   for(let d=new Date(TODAY); d<=endDate; d.setDate(d.getDate()+30)){
     const sd = new Date(d);
     labels.push(sd.toISOString().slice(0,7));
     const rows = calcLots(lots, sd, apy);
     const pen = rows.reduce((s,r)=>s+r.penaltyVSP,0);
-    const claim = rows.reduce((s,r)=>s+r.claimable,0);
-    const net = rows.reduce((s,r)=>s+r.receiveVSP+r.claimable,0);
+    const accrued = rows.reduce((s,r)=>s+r.claimable,0);
+    const claim = currentClaimable + accrued;
+    const net = rows.reduce((s,r)=>s+r.receiveVSP,0) + claim;
     penData.push(Math.round(pen));
     claimData.push(Math.round(claim));
     usdData.push(Math.round(net*price));
